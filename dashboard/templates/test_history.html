@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block title %}Test History — EV Charger SIL Tests{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Test History</h1>
+    <p>Browse and filter all test results across runs</p>
+</div>
+
+<!-- Filters -->
+<div class="card">
+    <div class="card-body">
+        <form method="get" class="filter-bar">
+            <div class="form-group">
+                <label for="category">Category</label>
+                <select name="category" id="category" class="form-control">
+                    <option value="">All Categories</option>
+                    {% for value, label in categories %}
+                    <option value="{{ value }}" {% if filter_category == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="status">Status</label>
+                <select name="status" id="status" class="form-control">
+                    <option value="">All Statuses</option>
+                    {% for value, label in statuses %}
+                    <option value="{{ value }}" {% if filter_status == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label>&nbsp;</label>
+                <button type="submit" class="btn btn-primary">Filter</button>
+            </div>
+            {% if filter_category or filter_status %}
+            <div class="form-group">
+                <label>&nbsp;</label>
+                <a href="{% url 'test_history' %}" class="btn btn-outline">Clear</a>
+            </div>
+            {% endif %}
+        </form>
+    </div>
+</div>
+
+<!-- Results Table -->
+<div class="card">
+    <div class="card-header">
+        <h2>📋 Test Results</h2>
+        <span style="color: var(--text-secondary); font-size: 0.8rem;">{{ results|length }} results</span>
+    </div>
+    <div class="card-body">
+        {% if results %}
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Test Name</th>
+                        <th>Category</th>
+                        <th>Status</th>
+                        <th>Duration</th>
+                        <th>Run</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for result in results %}
+                    <tr>
+                        <td>{{ result.test_name }}</td>
+                        <td>{{ result.get_category_display }}</td>
+                        <td><span class="badge badge-{{ result.status }}">{{ result.status }}</span></td>
+                        <td>{{ result.duration_seconds }}s</td>
+                        <td>
+                            <a href="{% url 'run_detail' result.test_run.run_id %}" class="link">
+                                {{ result.test_run.run_id|truncatechars:10 }}
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <h3>No results found</h3>
+            <p>Try adjusting your filters or import test results.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

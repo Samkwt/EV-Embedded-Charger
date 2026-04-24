@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+
+{% block title %}Bug Tracker — EV Charger SIL Tests{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Bug Tracker</h1>
+    <p>Track bugs found during SIL testing</p>
+</div>
+
+<!-- Filter + New Bug -->
+<div class="card">
+    <div class="card-body" style="display: flex; justify-content: space-between; align-items: center;">
+        <form method="get" class="filter-bar" style="margin-bottom: 0;">
+            <div class="form-group">
+                <label for="status">Status</label>
+                <select name="status" id="status" class="form-control" onchange="this.form.submit()">
+                    <option value="">All</option>
+                    {% for value, label in statuses %}
+                    <option value="{{ value }}" {% if filter_status == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </form>
+        <a href="{% url 'bug_create' %}" class="btn btn-primary">+ New Bug</a>
+    </div>
+</div>
+
+<!-- Bug List -->
+<div class="card">
+    <div class="card-header">
+        <h2>🐛 Bugs</h2>
+        <span style="color: var(--text-secondary); font-size: 0.8rem;">{{ bugs|length }} total</span>
+    </div>
+    <div class="card-body">
+        {% if bugs %}
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Title</th>
+                        <th>Severity</th>
+                        <th>Status</th>
+                        <th>Related Test</th>
+                        <th>Created</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for bug in bugs %}
+                    <tr>
+                        <td>{{ bug.title }}</td>
+                        <td><span class="badge badge-{{ bug.severity }}">{{ bug.severity }}</span></td>
+                        <td><span class="badge badge-{{ bug.status }}">{{ bug.get_status_display }}</span></td>
+                        <td>{{ bug.related_test.test_name|default:"-" }}</td>
+                        <td>{{ bug.created_at|date:"M d, Y" }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <h3>No bugs found</h3>
+            <p>{% if filter_status %}Try clearing the filter.{% else %}Great job — no bugs filed yet!{% endif %}</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

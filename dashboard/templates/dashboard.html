@@ -1,0 +1,258 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard — EV Charger SIL Tests{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Test Suite Dashboard</h1>
+    <p>OCPP 1.6 EV Charging Station — Software-in-the-Loop Test Results</p>
+</div>
+
+{% if latest_run %}
+<!-- Stat Cards -->
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-label">Total Test Runs</div>
+        <div class="stat-value blue">{{ total_runs }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Latest Pass Rate</div>
+        <div class="stat-value {% if latest_run.pass_rate >= 90 %}green{% elif latest_run.pass_rate >= 70 %}yellow{% else %}red{% endif %}">{{ latest_run.pass_rate }}%</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Tests Passed</div>
+        <div class="stat-value green">{{ latest_run.passed }}/{{ latest_run.total_tests }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Open Bugs</div>
+        <div class="stat-value {% if open_bugs > 0 %}red{% else %}green{% endif %}">{{ open_bugs }}</div>
+    </div>
+</div>
+
+<!-- Charts Row -->
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header">
+            <h2>📈 Pass Rate Trend</h2>
+        </div>
+        <div class="card-body">
+            <div class="chart-container">
+                <canvas id="trendChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h2>📊 Latest Run Breakdown</h2>
+        </div>
+        <div class="card-body">
+            <div class="chart-container">
+                <canvas id="donutChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Category Breakdown -->
+{% if category_data %}
+<div class="card">
+    <div class="card-header">
+        <h2>📋 Results by Category</h2>
+        <span class="badge badge-pass">v{{ latest_run.firmware_version }}</span>
+    </div>
+    <div class="card-body">
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Category</th>
+                        <th>Total</th>
+                        <th>Passed</th>
+                        <th>Failed</th>
+                        <th>Pass Rate</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for cat, data in category_data.items %}
+                    <tr>
+                        <td>{{ cat|title }}</td>
+                        <td>{{ data.total }}</td>
+                        <td><span class="badge badge-pass">{{ data.passed }}</span></td>
+                        <td>
+                            {% if data.failed > 0 %}
+                            <span class="badge badge-fail">{{ data.failed }}</span>
+                            {% else %}
+                            <span class="badge badge-pass">0</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% widthratio data.passed data.total 100 %}%
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Recent Runs & Recent Failures -->
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header">
+            <h2>🕐 Recent Test Runs</h2>
+        </div>
+        <div class="card-body">
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Run</th>
+                            <th>Firmware</th>
+                            <th>Result</th>
+                            <th>Duration</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for run in recent_runs %}
+                        <tr>
+                            <td>
+                                <a href="{% url 'run_detail' run.run_id %}" class="link">
+                                    {{ run.run_id|truncatechars:12 }}
+                                </a>
+                            </td>
+                            <td>v{{ run.firmware_version }}</td>
+                            <td>
+                                <span class="badge badge-{% if run.status_badge == 'PASS' %}pass{% else %}fail{% endif %}">
+                                    {{ run.passed }}/{{ run.total_tests }}
+                                </span>
+                            </td>
+                            <td>{{ run.duration_seconds }}s</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h2>❌ Recent Failures</h2>
+            {% if recent_failures %}
+            <a href="{% url 'bug_create' %}" class="btn btn-sm btn-primary">File Bug</a>
+            {% endif %}
+        </div>
+        <div class="card-body">
+            {% if recent_failures %}
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Test</th>
+                            <th>Category</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for result in recent_failures %}
+                        <tr>
+                            <td>{{ result.test_name }}</td>
+                            <td>{{ result.get_category_display }}</td>
+                            <td><span class="badge badge-fail">{{ result.status }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <h3>✅ No recent failures</h3>
+                <p>All tests are passing.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{% else %}
+<div class="empty-state">
+    <h3>No test data yet</h3>
+    <p>Run the test suite and import results to get started:</p>
+    <p style="margin-top: 1rem; font-family: monospace; color: var(--accent-blue);">
+        pytest tests/ --json-report --json-report-file=reports/results.json<br>
+        python manage.py import_results ../reports/results.json
+    </p>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if latest_run %}
+<script>
+// Pass Rate Trend Chart
+const trendCtx = document.getElementById('trendChart').getContext('2d');
+new Chart(trendCtx, {
+    type: 'line',
+    data: {
+        labels: {{ trend_labels|safe }},
+        datasets: [{
+            label: 'Pass Rate %',
+            data: {{ trend_data|safe }},
+            borderColor: '#4fc3f7',
+            backgroundColor: 'rgba(79, 195, 247, 0.1)',
+            fill: true,
+            tension: 0.3,
+            pointBackgroundColor: '#4fc3f7',
+            pointRadius: 4,
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+            y: {
+                min: 0, max: 100,
+                ticks: { color: '#a0a0b0', callback: v => v + '%' },
+                grid: { color: 'rgba(42, 58, 94, 0.5)' }
+            },
+            x: {
+                ticks: { color: '#a0a0b0', maxRotation: 45, font: { size: 10 } },
+                grid: { display: false }
+            }
+        },
+        plugins: {
+            legend: { display: false }
+        }
+    }
+});
+
+// Results Donut Chart
+const donutCtx = document.getElementById('donutChart').getContext('2d');
+new Chart(donutCtx, {
+    type: 'doughnut',
+    data: {
+        labels: ['Passed', 'Failed', 'Skipped', 'Errors'],
+        datasets: [{
+            data: [{{ latest_run.passed }}, {{ latest_run.failed }}, {{ latest_run.skipped }}, {{ latest_run.errors }}],
+            backgroundColor: ['#66bb6a', '#ef5350', '#ffa726', '#ab47bc'],
+            borderWidth: 0,
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                position: 'right',
+                labels: { color: '#e0e0e0', padding: 15, font: { size: 12 } }
+            }
+        },
+        cutout: '60%'
+    }
+});
+</script>
+{% endif %}
+{% endblock %}

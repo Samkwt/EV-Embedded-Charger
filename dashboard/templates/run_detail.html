@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+
+{% block title %}Run {{ test_run.run_id|truncatechars:12 }} — EV Charger SIL Tests{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Test Run Detail</h1>
+    <p>Run ID: {{ test_run.run_id }} | Firmware v{{ test_run.firmware_version }} | {{ test_run.timestamp|date:"M d, Y H:i" }}</p>
+</div>
+
+<!-- Summary Stats -->
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-label">Pass Rate</div>
+        <div class="stat-value {% if test_run.pass_rate >= 90 %}green{% elif test_run.pass_rate >= 70 %}yellow{% else %}red{% endif %}">{{ test_run.pass_rate }}%</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Passed</div>
+        <div class="stat-value green">{{ test_run.passed }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Failed</div>
+        <div class="stat-value {% if test_run.failed > 0 %}red{% else %}green{% endif %}">{{ test_run.failed }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Duration</div>
+        <div class="stat-value blue">{{ test_run.duration_seconds }}s</div>
+    </div>
+</div>
+
+<div class="grid-2">
+    <!-- Results Donut -->
+    <div class="card">
+        <div class="card-header">
+            <h2>📊 Results Breakdown</h2>
+        </div>
+        <div class="card-body">
+            <div class="chart-container">
+                <canvas id="resultsChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="card">
+        <div class="card-header">
+            <h2>⚡ Quick Actions</h2>
+        </div>
+        <div class="card-body">
+            <p style="margin-bottom: 1rem; color: var(--text-secondary);">
+                Firmware: <strong>v{{ test_run.firmware_version }}</strong><br>
+                Total Tests: <strong>{{ test_run.total_tests }}</strong><br>
+                Duration: <strong>{{ test_run.duration_seconds }}s</strong><br>
+                Status: <span class="badge badge-{% if test_run.status_badge == 'PASS' %}pass{% else %}fail{% endif %}">{{ test_run.status_badge }}</span>
+            </p>
+            {% if test_run.failed > 0 %}
+            <a href="{% url 'bug_create' %}" class="btn btn-primary">File Bug Report</a>
+            {% endif %}
+            <a href="{% url 'dashboard' %}" class="btn btn-outline" style="margin-left: 0.5rem;">← Back</a>
+        </div>
+    </div>
+</div>
+
+<!-- Results by Category -->
+{% for category, results in categories.items %}
+<div class="card">
+    <div class="card-header">
+        <h2>{{ category }}</h2>
+        <span class="badge badge-pass">{{ results|length }} tests</span>
+    </div>
+    <div class="card-body">
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Test Name</th>
+                        <th>Status</th>
+                        <th>Duration</th>
+                        <th>Error</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for result in results %}
+                    <tr>
+                        <td>{{ result.test_name }}</td>
+                        <td>
+                            <span class="badge badge-{{ result.status }}">{{ result.status }}</span>
+                        </td>
+                        <td>{{ result.duration_seconds }}s</td>
+                        <td style="max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                            {{ result.error_message|default:"-"|truncatechars:80 }}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endfor %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+const ctx = document.getElementById('resultsChart').getContext('2d');
+new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+        labels: ['Passed', 'Failed', 'Skipped', 'Errors'],
+        datasets: [{
+            data: [{{ status_counts.passed }}, {{ status_counts.failed }}, {{ status_counts.skipped }}, {{ status_counts.error }}],
+            backgroundColor: ['#66bb6a', '#ef5350', '#ffa726', '#ab47bc'],
+            borderWidth: 0,
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                position: 'right',
+                labels: { color: '#e0e0e0', padding: 15, font: { size: 12 } }
+            }
+        },
+        cutout: '60%'
+    }
+});
+</script>
+{% endblock %}

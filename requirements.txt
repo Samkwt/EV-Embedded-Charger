@@ -1,0 +1,11 @@
+# EV Charging Station SIL Test Suite
+# Simulator & Testing
+pytest==8.1.1
+pytest-json-report==1.5.0
+
+# Django Dashboard
+Django==5.0.4
+mysqlclient==2.2.4; sys_platform != 'win32'
+
+# For Windows MySQL support (optional)
+# pip install mysqlclient
